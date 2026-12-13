@@ -22,12 +22,16 @@ export type SmtpAccountLike = Pick<
 /**
  * Providers whose SMTP transparently writes the message to the user's Sent
  * folder — appending via IMAP on top would create duplicates. Every other
- * provider (Outlook, iCloud, Fastmail, OVH, self-hosted…) requires the
+ * provider (Microsoft 365, iCloud, Fastmail, OVH, self-hosted…) requires the
  * IMAP APPEND to make the sent message visible in the Sent folder.
+ *
+ * smtp-mail.outlook.com (personal Outlook.com / Hotmail): observed
+ * 2026-12-13, a message sent over SMTP XOAUTH2 appeared in Sent Items on its
+ * own. Outlook.com also replaces the Message-ID with its own.
  */
 function smtpAutoSavesToSent(host: string): boolean {
   const h = host.toLowerCase();
-  return h === "smtp.gmail.com" || h.endsWith(".gmail.com");
+  return h === "smtp.gmail.com" || h.endsWith(".gmail.com") || h === "smtp-mail.outlook.com";
 }
 
 function buildFromAddress(acc: SmtpAccountLike): string | { name: string; address: string } {
@@ -248,7 +252,7 @@ export async function sendMail(
       savedToSent = {
         attempted: false,
         ok: true,
-        skippedReason: "provider auto-saves to Sent via SMTP (Gmail)",
+        skippedReason: "provider auto-saves to Sent via SMTP (Gmail, Outlook.com)",
       };
     } else {
       savedToSent = {
