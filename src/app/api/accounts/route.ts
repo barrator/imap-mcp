@@ -14,6 +14,7 @@ export async function GET() {
       id: mailAccounts.id,
       label: mailAccounts.label,
       email: mailAccounts.email,
+      authType: mailAccounts.authType,
       fromName: mailAccounts.fromName,
       imapHost: mailAccounts.imapHost,
       imapPort: mailAccounts.imapPort,

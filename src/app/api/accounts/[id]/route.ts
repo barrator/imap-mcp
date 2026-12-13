@@ -19,9 +19,10 @@ export async function GET(
     .where(and(eq(mailAccounts.id, id), eq(mailAccounts.userId, userId)))
     .limit(1);
   if (!row) return NextResponse.json({ error: "not found" }, { status: 404 });
-  const { imapPasswordEnc, smtpPasswordEnc, ...safe } = row;
+  const { imapPasswordEnc, smtpPasswordEnc, oauthRefreshTokenEnc, ...safe } = row;
   void imapPasswordEnc;
   void smtpPasswordEnc;
+  void oauthRefreshTokenEnc;
   return NextResponse.json({ account: safe });
 }
 

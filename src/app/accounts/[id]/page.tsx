@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { mailAccounts } from "@/lib/db/schema";
 import { getCurrentUserRowId } from "@/lib/auth/clerk";
 import { AccountForm } from "@/components/AccountForm";
+import { MicrosoftConnect } from "@/components/MicrosoftConnect";
+import { isMicrosoftOAuth } from "@/lib/microsoftOAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +32,11 @@ export default async function EditAccountPage({
         </Link>
       </div>
       <h2 style={{ marginBottom: 24 }}>Account &quot;{acc.label}&quot;</h2>
+      {isMicrosoftOAuth(acc) && <MicrosoftConnect accountId={acc.id} />}
       <AccountForm
         mode="edit"
         accountId={acc.id}
+        oauth={isMicrosoftOAuth(acc)}
         initial={{
           label: acc.label,
           email: acc.email,

@@ -4,6 +4,7 @@ import DOMPurify from "isomorphic-dompurify";
 import { decrypt } from "@/lib/crypto";
 import type { MailAccount } from "@/lib/db/schema";
 import { saveToSentFolder, type AccountLike } from "@/lib/imap";
+import { getMicrosoftAccessToken, isMicrosoftOAuth } from "@/lib/microsoftOAuth";
 
 export type SmtpAccountLike = Pick<
   MailAccount,
@@ -21,12 +22,16 @@ export type SmtpAccountLike = Pick<
 /**
  * Providers whose SMTP transparently writes the message to the user's Sent
  * folder — appending via IMAP on top would create duplicates. Every other
- * provider (Outlook, iCloud, Fastmail, OVH, self-hosted…) requires the
+ * provider (Microsoft 365, iCloud, Fastmail, OVH, self-hosted…) requires the
  * IMAP APPEND to make the sent message visible in the Sent folder.
+ *
+ * smtp-mail.outlook.com (personal Outlook.com / Hotmail): observed
+ * 2026-12-13, a message sent over SMTP XOAUTH2 appeared in Sent Items on its
+ * own. Outlook.com also replaces the Message-ID with its own.
  */
 function smtpAutoSavesToSent(host: string): boolean {
   const h = host.toLowerCase();
-  return h === "smtp.gmail.com" || h.endsWith(".gmail.com");
+  return h === "smtp.gmail.com" || h.endsWith(".gmail.com") || h === "smtp-mail.outlook.com";
 }
 
 function buildFromAddress(acc: SmtpAccountLike): string | { name: string; address: string } {
@@ -35,7 +40,22 @@ function buildFromAddress(acc: SmtpAccountLike): string | { name: string; addres
   return { name, address: acc.email };
 }
 
-function buildTransport(acc: SmtpAccountLike) {
+async function buildTransport(acc: SmtpAccountLike) {
+  if (isMicrosoftOAuth(acc)) {
+    return nodemailer.createTransport({
+      host: acc.smtpHost,
+      port: acc.smtpPort,
+      secure: acc.smtpSecure,
+      // Never fall back to plain text on port 587.
+      requireTLS: !acc.smtpSecure,
+      auth: {
+        type: "OAuth2",
+        user: acc.smtpUser,
+        accessToken: await getMicrosoftAccessToken(acc),
+      },
+    });
+  }
+  if (!acc.smtpPasswordEnc) throw new Error("This account has no SMTP password");
   return nodemailer.createTransport({
     host: acc.smtpHost,
     port: acc.smtpPort,
@@ -48,7 +68,7 @@ function buildTransport(acc: SmtpAccountLike) {
 }
 
 export async function testSmtpConnection(acc: SmtpAccountLike): Promise<void> {
-  const transport = buildTransport(acc);
+  const transport = await buildTransport(acc);
   try {
     await transport.verify();
   } finally {
@@ -165,7 +185,7 @@ export async function sendMail(
   acc: SmtpAccountLike,
   input: SendMailInput,
 ): Promise<SendMailResult> {
-  const transport = buildTransport(acc);
+  const transport = await buildTransport(acc);
   try {
     const { text, html } = appendSignature(acc, input);
     const mailOptions: nodemailer.SendMailOptions = {
@@ -232,7 +252,7 @@ export async function sendMail(
       savedToSent = {
         attempted: false,
         ok: true,
-        skippedReason: "provider auto-saves to Sent via SMTP (Gmail)",
+        skippedReason: "provider auto-saves to Sent via SMTP (Gmail, Outlook.com)",
       };
     } else {
       savedToSent = {

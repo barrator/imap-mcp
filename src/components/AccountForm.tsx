@@ -135,10 +135,13 @@ export function AccountForm({
   mode,
   accountId,
   initial,
+  oauth = false,
 }: {
   mode: "create" | "edit";
   accountId?: string;
   initial?: Partial<AccountFormValues>;
+  /** Signs in with Microsoft OAuth: no passwords to show or send. */
+  oauth?: boolean;
 }) {
   const router = useRouter();
   const [values, setValues] = useState<AccountFormValues>({ ...empty, ...initial });
@@ -181,6 +184,10 @@ export function AccountForm({
       const payload: Partial<AccountFormValues> = { ...values };
       if (mode === "edit" && !values.imapPassword) delete payload.imapPassword;
       if (mode === "edit" && !values.smtpPassword) delete payload.smtpPassword;
+      if (oauth) {
+        delete payload.imapPassword;
+        delete payload.smtpPassword;
+      }
       const res = await fetch(url, {
         method,
         headers: { "content-type": "application/json" },
@@ -326,17 +333,19 @@ export function AccountForm({
             required
           />
         </div>
-        <div className="field">
-          <label>Password {mode === "edit" && <span className="hint">(leave empty to keep)</span>}</label>
-          <input
-            className="input"
-            type="password"
-            value={values.imapPassword}
-            onChange={(e) => update("imapPassword", e.target.value)}
-            autoComplete="new-password"
-            required={mode === "create"}
-          />
-        </div>
+        {!oauth && (
+          <div className="field">
+            <label>Password {mode === "edit" && <span className="hint">(leave empty to keep)</span>}</label>
+            <input
+              className="input"
+              type="password"
+              value={values.imapPassword}
+              onChange={(e) => update("imapPassword", e.target.value)}
+              autoComplete="new-password"
+              required={mode === "create"}
+            />
+          </div>
+        )}
         <label className="checkbox-row">
           <input
             type="checkbox"
@@ -385,17 +394,19 @@ export function AccountForm({
             required
           />
         </div>
-        <div className="field">
-          <label>Password {mode === "edit" && <span className="hint">(leave empty to keep)</span>}</label>
-          <input
-            className="input"
-            type="password"
-            value={values.smtpPassword}
-            onChange={(e) => update("smtpPassword", e.target.value)}
-            autoComplete="new-password"
-            required={mode === "create"}
-          />
-        </div>
+        {!oauth && (
+          <div className="field">
+            <label>Password {mode === "edit" && <span className="hint">(leave empty to keep)</span>}</label>
+            <input
+              className="input"
+              type="password"
+              value={values.smtpPassword}
+              onChange={(e) => update("smtpPassword", e.target.value)}
+              autoComplete="new-password"
+              required={mode === "create"}
+            />
+          </div>
+        )}
         <label className="checkbox-row">
           <input
             type="checkbox"

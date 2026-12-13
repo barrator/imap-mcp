@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AccountForm } from "@/components/AccountForm";
+import { MicrosoftConnect } from "@/components/MicrosoftConnect";
 
 export default function NewAccountPage() {
   return (
@@ -10,6 +11,7 @@ export default function NewAccountPage() {
         </Link>
       </div>
       <h2 style={{ marginBottom: 24 }}>New email account</h2>
+      <MicrosoftConnect />
       <AccountForm mode="create" />
     </div>
   );

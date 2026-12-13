@@ -124,6 +124,18 @@ App is now available at `http://localhost:3000`.
 5. Optionally paste/edit an HTML signature.
 6. Save, then click **Test** on the account card. Both IMAP and SMTP must come back green.
 
+#### Outlook.com / Hotmail / Live (Microsoft sign-in)
+
+Personal Microsoft mailboxes refuse passwords on IMAP and SMTP, so they connect with OAuth 2.0 (XOAUTH2) instead:
+
+1. Set `MICROSOFT_CLIENT_ID` in `.env` to the client ID of an Entra app registration that accepts **personal Microsoft accounts** and has **Authentication → Allow public client flows = Yes** (no redirect URI and no secret needed). Restart the app.
+2. On **`/accounts/new`**, use the **Connect with Microsoft** card: enter the address, click the button, open the link shown, type the code and sign in.
+3. The account is created with `outlook.office365.com:993` (IMAP) and `smtp-mail.outlook.com:587` (SMTP, STARTTLS). The refresh token is stored encrypted like passwords; Microsoft rotates it on every refresh and the new one is saved at once. If Microsoft ever stops accepting it, use **Reconnect with Microsoft** on the account page.
+
+Sign-in and refresh both go to the `consumers` directory (`MICROSOFT_TENANT`), never `/common`, so the token is always minted for the personal mailbox.
+
+Mail is sent over SMTP, not Microsoft Graph: since November 2026, Graph `sendMail` from personal accounts returns `202 Accepted` and then bounces with `550 5.7.501 … AS(130)`. Microsoft has also turned SMTP AUTH off for some recently created personal mailboxes (`535 5.7.139`), with no setting to turn it back on; the account **Test** shows that error if it applies.
+
 ### 3b. Add a calendar account (optional)
 
 1. Go to **`/calendars/new`**.
