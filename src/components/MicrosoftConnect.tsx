@@ -3,6 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+/** Reads a JSON reply; a non-JSON one (an HTML error page) becomes a readable error. */
+async function readJson(res: Response): Promise<Record<string, unknown>> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    throw new Error(`Server error ${res.status}: ${text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200) || res.statusText}`);
+  }
+}
+
 type Flow = { flowId: string; userCode: string; verificationUri: string; expiresIn: number; interval: number };
 
 /**
@@ -37,10 +47,10 @@ export function MicrosoftConnect({ accountId }: { accountId?: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const data = await res.json();
+      const data = await readJson(res);
       if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "Invalid input");
-      setFlow(data as Flow);
-      schedulePoll(data as Flow);
+      setFlow(data as unknown as Flow);
+      schedulePoll(data as unknown as Flow);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setBusy(false);
@@ -58,7 +68,7 @@ export function MicrosoftConnect({ accountId }: { accountId?: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ flowId: f.flowId }),
       });
-      const data = await res.json();
+      const data = await readJson(res);
       if (data.status === "pending") return schedulePoll(f);
       setBusy(false);
       setFlow(null);
