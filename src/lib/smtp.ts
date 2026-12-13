@@ -4,6 +4,7 @@ import DOMPurify from "isomorphic-dompurify";
 import { decrypt } from "@/lib/crypto";
 import type { MailAccount } from "@/lib/db/schema";
 import { saveToSentFolder, type AccountLike } from "@/lib/imap";
+import { getMicrosoftAccessToken, isMicrosoftOAuth } from "@/lib/microsoftOAuth";
 
 export type SmtpAccountLike = Pick<
   MailAccount,
@@ -35,7 +36,22 @@ function buildFromAddress(acc: SmtpAccountLike): string | { name: string; addres
   return { name, address: acc.email };
 }
 
-function buildTransport(acc: SmtpAccountLike) {
+async function buildTransport(acc: SmtpAccountLike) {
+  if (isMicrosoftOAuth(acc)) {
+    return nodemailer.createTransport({
+      host: acc.smtpHost,
+      port: acc.smtpPort,
+      secure: acc.smtpSecure,
+      // Never fall back to plain text on port 587.
+      requireTLS: !acc.smtpSecure,
+      auth: {
+        type: "OAuth2",
+        user: acc.smtpUser,
+        accessToken: await getMicrosoftAccessToken(acc),
+      },
+    });
+  }
+  if (!acc.smtpPasswordEnc) throw new Error("This account has no SMTP password");
   return nodemailer.createTransport({
     host: acc.smtpHost,
     port: acc.smtpPort,
@@ -48,7 +64,7 @@ function buildTransport(acc: SmtpAccountLike) {
 }
 
 export async function testSmtpConnection(acc: SmtpAccountLike): Promise<void> {
-  const transport = buildTransport(acc);
+  const transport = await buildTransport(acc);
   try {
     await transport.verify();
   } finally {
@@ -165,7 +181,7 @@ export async function sendMail(
   acc: SmtpAccountLike,
   input: SendMailInput,
 ): Promise<SendMailResult> {
-  const transport = buildTransport(acc);
+  const transport = await buildTransport(acc);
   try {
     const { text, html } = appendSignature(acc, input);
     const mailOptions: nodemailer.SendMailOptions = {

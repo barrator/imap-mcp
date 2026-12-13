@@ -2,21 +2,27 @@ import { ImapFlow, type FetchMessageObject, type ListResponse } from "imapflow";
 import { simpleParser, type ParsedMail } from "mailparser";
 import { decrypt } from "@/lib/crypto";
 import type { MailAccount } from "@/lib/db/schema";
+import { getMicrosoftAccessToken, isMicrosoftOAuth, type OAuthAccountLike } from "@/lib/microsoftOAuth";
 
 export type AccountLike = Pick<
   MailAccount,
   "imapHost" | "imapPort" | "imapSecure" | "imapUser" | "imapPasswordEnc"
->;
+> &
+  OAuthAccountLike;
 
-function buildClient(acc: AccountLike): ImapFlow {
+async function buildClient(acc: AccountLike): Promise<ImapFlow> {
+  let auth: { user: string; pass: string } | { user: string; accessToken: string };
+  if (isMicrosoftOAuth(acc)) {
+    auth = { user: acc.imapUser, accessToken: await getMicrosoftAccessToken(acc) };
+  } else {
+    if (!acc.imapPasswordEnc) throw new Error("This account has no IMAP password");
+    auth = { user: acc.imapUser, pass: decrypt(acc.imapPasswordEnc) };
+  }
   return new ImapFlow({
     host: acc.imapHost,
     port: acc.imapPort,
     secure: acc.imapSecure,
-    auth: {
-      user: acc.imapUser,
-      pass: decrypt(acc.imapPasswordEnc),
-    },
+    auth,
     logger: false,
   });
 }
@@ -25,7 +31,7 @@ export async function withImap<T>(
   acc: AccountLike,
   fn: (client: ImapFlow) => Promise<T>,
 ): Promise<T> {
-  const client = buildClient(acc);
+  const client = await buildClient(acc);
   await client.connect();
   try {
     return await fn(client);
